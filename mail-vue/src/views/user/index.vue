@@ -1,7 +1,6 @@
 <template>
   <div class="user-box">
     <div class="header-actions">
-      <Icon class="icon" icon="ion:add-outline" width="23" height="23" @click="openAdd"/>
       <div class="search">
         <el-input
             v-model="params.email"
@@ -98,7 +97,6 @@
                 <el-button size="small" type="primary">{{ $t('action') }}</el-button>
                 <template #dropdown>
                   <el-dropdown-menu>
-                    <el-dropdown-item @click="openSetPwd(props.row)" >{{ $t('chgPwd') }}</el-dropdown-item>
                     <el-dropdown-item @click="openSetType(props.row)" >{{ $t('perm') }}</el-dropdown-item>
                     <template v-if="props.row.type !== 0">
                       <el-dropdown-item v-if="props.row.isDel !== 1" @click="setStatus(props.row)">
@@ -143,15 +141,6 @@
         </div>
       </div>
     </el-scrollbar>
-    <el-dialog class="dialog" v-model="setPwdShow" :title="$t('changePassword')" @closed="resetUserForm">
-      <div class="dialog-box">
-        <el-input v-model="userForm.password" type="password" :placeholder="$t('newPassword')" autocomplete="off" @keyup.enter="updatePwd">
-        </el-input>
-        <el-button class="btn" type="primary" :loading="settingLoading" @click="updatePwd"
-        >{{ $t('save') }}
-        </el-button>
-      </div>
-    </el-dialog>
     <el-dialog class="dialog" v-model="setTypeShow" :title="$t('changePerm')" @closed="resetUserForm">
       <div class="dialog-box">
         <el-input disabled :model-value="$t('admin')" v-if="userForm.type === 0"/>
@@ -160,42 +149,6 @@
         </el-select>
         <el-button :disabled="userForm.type === 0" class="btn" :loading="settingLoading" type="primary" @click="setType"
         >{{ $t('save') }}
-        </el-button>
-      </div>
-    </el-dialog>
-    <el-dialog v-model="showAdd" :title="$t('addUser')" @closed="resetAddForm">
-      <div class="container">
-        <el-input v-model="addForm.email" type="text" :placeholder="$t('emailAccount')" autocomplete="off" @keyup.enter="submit">
-          <template #append>
-            <div @click.stop="openSelect">
-              <div inert>
-                <el-select
-                    ref="mySelect"
-                    v-model="addForm.suffix"
-                    :placeholder="$t('select')"
-                    class="select"
-                >
-                  <el-option
-                      v-for="item in domainList"
-                      :key="item"
-                      :label="item"
-                      :value="item"
-                  />
-                </el-select>
-              </div>
-              <div>
-                <span>{{ addForm.suffix }}</span>
-                <Icon class="setting-icon" icon="mingcute:down-small-fill" width="20" height="20"/>
-              </div>
-            </div>
-          </template>
-        </el-input>
-        <el-input type="password" v-model="addForm.password" :placeholder="$t('password')" @keyup.enter="submit"/>
-        <el-select v-model="addForm.type" :placeholder="$t('perm')">
-          <el-option v-for="item in roleList" :label="item.name" :value="item.roleId" :key="item.roleId"/>
-        </el-select>
-        <el-button class="btn" type="primary" @click="submit" :loading="addLoading"
-        >{{ $t('add') }}
         </el-button>
       </div>
     </el-dialog>
@@ -381,10 +334,8 @@ import {defineOptions, h, reactive, ref, watch} from 'vue'
 import {
   userList,
   userDelete,
-  userSetPwd,
   userSetStatus,
   userSetType,
-  userAdd,
   userRestSendCount,
   userRestore,
   userDeleteAccount,
@@ -705,80 +656,8 @@ const openSelect = () => {
   mySelect.value.toggleMenu()
 }
 
-function resetAddForm() {
-  addForm.email = ''
-  addForm.password = ''
-}
 
-function openAdd() {
-  showAdd.value = true
-}
 
-function submit() {
-
-  if (addLoading.value) return
-
-  if (!addForm.email) {
-    ElMessage({
-      message: t('emptyEmailMsg'),
-      type: "error",
-      plain: true
-    })
-    return
-  }
-
-  if (!isEmail(addForm.email + addForm.suffix)) {
-    ElMessage({
-      message: t('notEmailMsg'),
-      type: "error",
-      plain: true
-    })
-    return
-  }
-
-  if (!addForm.password) {
-    ElMessage({
-      message: t('emptyPwdMsg'),
-      type: "error",
-      plain: true
-    })
-    return
-  }
-
-  if (addForm.password.length < 6) {
-    ElMessage({
-      message: t('pwdLengthMsg'),
-      type: "error",
-      plain: true
-    })
-    return
-  }
-
-  if (!addForm.type) {
-    ElMessage({
-      message: t('emptyRole'),
-      type: "error",
-      plain: true
-    })
-    return
-  }
-
-  addLoading.value = true
-  const form = {...addForm}
-  form.email = form.email + form.suffix
-  userAdd(form).then(() => {
-    addLoading.value = false
-    showAdd.value = false
-    ElMessage({
-      message: t('addSuccessMsg'),
-      type: "success",
-      plain: true
-    })
-    getUserList(false)
-  }).finally(res => {
-    addLoading.value = false
-  })
-}
 
 
 function formatSendType(user) {
@@ -947,40 +826,6 @@ function search() {
   getUserList()
 }
 
-function updatePwd() {
-
-  if (settingLoading.value) return
-
-  if (!userForm.password) {
-    ElMessage({
-      message: t('emptyPwdMsg'),
-      type: 'error',
-      plain: true,
-    })
-    return
-  }
-
-  if (userForm.password.length < 6) {
-    ElMessage({
-      message: t('pwdLengthMsg'),
-      type: 'error',
-      plain: true,
-    })
-    return
-  }
-
-  settingLoading.value = true
-  userSetPwd({password: userForm.password, userId: userForm.userId}).then(() => {
-    setPwdShow.value = false
-    ElMessage({
-      message: t('saveSuccessMsg'),
-      type: "success",
-      plain: true
-    })
-  }).finally(() => {
-    settingLoading.value = false
-  })
-}
 
 function openSetType(user) {
   chooseUser = user
@@ -989,10 +834,6 @@ function openSetType(user) {
   setTypeShow.value = true
 }
 
-function openSetPwd(user) {
-  userForm.userId = user.userId
-  setPwdShow.value = true
-}
 
 function refresh() {
   params.email = ''

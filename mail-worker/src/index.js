@@ -4,12 +4,19 @@ import userService from './service/user-service';
 import verifyRecordService from './service/verify-record-service';
 import emailService from './service/email-service';
 import kvObjService from './service/kv-obj-service';
-import oauthService from './service/oauth-service';
+import { identityClient } from './security/identity';
 import analysisService from './service/analysis-service';
 export default {
 	 async fetch(req, env, ctx) {
 
-		const url = new URL(req.url)
+        const url = new URL(req.url);
+        if (url.pathname.startsWith('/auth/')) {
+            try {
+                return await identityClient(env).handle(req) || new Response('Not found', { status: 404 });
+            } catch {
+                return new Response('1017K authentication unavailable', { status: 503 });
+            }
+        }
 
 		if (url.pathname.startsWith('/api/')) {
 			url.pathname = url.pathname.replace('/api', '')
@@ -35,6 +42,5 @@ export default {
 		await emailService.completeReceiveAll({ env })
 		await emailService.autoClean({ env })
 		await analysisService.refreshEchartsCache({ env })
-		await oauthService.clearNoBindOathUser({ env })
 	},
 };

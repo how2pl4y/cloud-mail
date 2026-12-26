@@ -22,7 +22,7 @@ const telegramService = {
 
 		const result = await jwtUtils.verifyToken(c, token);
 
-		if (!result) {
+		if (!Number.isInteger(result?.emailId) || result.emailId < 1 || result.userId !== undefined || result.token !== undefined) {
 			return emailTextTemplate('Access denied')
 		}
 

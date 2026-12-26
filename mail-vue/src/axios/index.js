@@ -1,4 +1,6 @@
 import axios from "axios";
+import { csrfToken } from "@/request/identity.js";
+import { useUserStore } from "@/store/user.js";
 import router from "@/router";
 import i18n from "@/i18n/index.js";
 import {useSettingStore} from "@/store/setting.js";
@@ -7,9 +9,11 @@ let http = axios.create({
     baseURL: import.meta.env.VITE_BASE_URL
 });
 
-http.interceptors.request.use(config => {
+http.interceptors.request.use(async config => {
     const { lang } = useSettingStore();
-    config.headers.Authorization = `${localStorage.getItem('token')}`
+    if (!['get', 'head', 'options'].includes(config.method.toLowerCase())) {
+        config.headers['X-CSRF-Token'] = await csrfToken();
+    }
     config.headers['accept-language'] = lang
     return config
 })
@@ -33,7 +37,8 @@ http.interceptors.response.use((res) => {
                     grouping: true,
                     repeatNum: -4,
                 })
-                localStorage.removeItem('token')
+                useUserStore().user = {}
+                useUserStore().identity = null
                 router.replace('/login')
                 reject(data)
             } else if (data.code === 403) {
@@ -71,15 +76,20 @@ http.interceptors.response.use((res) => {
     },
     (error) => {
 
-        if (error.status === 403) {
-            location.reload();
-            return;
-        }
-
-        const noMsg = error.config.noMsg;
+        const noMsg = error.config?.noMsg;
 
         if (noMsg) {
-            return Promise.reject(error)
+            return Promise.reject(error.response?.data || error)
+        }
+        const payload = error.response?.data;
+        if (payload?.code) {
+            if (payload.code === 401) {
+                useUserStore().user = {};
+                useUserStore().identity = null;
+                router.replace('/login');
+            }
+            ElMessage({ message: payload.message, type: 'warning', plain: true });
+            return Promise.reject(payload);
         } else if (error.message.includes('Network Error')) {
             ElMessage({
                 message: i18n.global.t('networkErrorMsg'),

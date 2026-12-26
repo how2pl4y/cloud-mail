@@ -387,8 +387,7 @@ async function sendEmail() {
       position: 'bottom-right'
     })
     if (e.code === 401) {
-      localStorage.removeItem('token');
-      router.replace('/login');
+      location.replace('/login');
     }
     show.value = true
     addRecipientRecord();

@@ -4,6 +4,7 @@ import {loginUserInfo} from "@/request/my.js";
 export const useUserStore = defineStore('user', {
     state: () => ({
         user: {},
+        identity: null,
         refreshList: 0,
     }),
     actions: {

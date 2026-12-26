@@ -35,13 +35,20 @@ run_worker_first = true
 crons = ["0 * * * *"]	#每小时执行；resetDaySendCount 仅在 UTC 0 点生效
 
 
+[[services]]
+binding = "AUTH"
+service = "1017-key"
+entrypoint = "AuthService"
+
 [vars]
+APP_ID = "cloud-mail"
+APP_ORIGIN = "https://mail.10171017.xyz"
+AUTH_ORIGIN = "https://key.10171017.xyz"
 ai_model = "${AI_MODEL}"
 analysis_cache = "${ANALYSIS_CACHE}"
 #orm_log = false
 domain = "${DOMAIN}"
-admin = "${ADMIN}"
-jwt_secret = "${JWT_SECRET}"
+mail_owner = "${MAIL_OWNER}"
 project_link = "${PROJECT_LINK}"
 
 [build]

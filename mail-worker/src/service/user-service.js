@@ -6,13 +6,11 @@ import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { emailConst, isDel, roleConst, settingConst, userConst } from '../const/entity-const';
 import kvConst from '../const/kv-const';
 import KvConst from '../const/kv-const';
-import cryptoUtils from '../utils/crypto-utils';
 import emailService from './email-service';
 import dayjs from 'dayjs';
 import permService from './perm-service';
 import roleService from './role-service';
 import emailUtils from '../utils/email-utils';
-import saltHashUtils from '../utils/crypto-utils';
 import constant from '../const/constant';
 import { t } from '../i18n/i18n'
 import reqUtils from '../utils/req-utils';
@@ -31,10 +29,11 @@ const userService = {
 			throw new BizError(t('authExpired'), 401);
 		}
 
+		await this.updateUserInfo(c, userId);
 		const [account, roleRow, permKeys] = await Promise.all([
 			accountService.selectByEmailIncludeDel(c, userRow.email),
 			roleService.selectById(c, userRow.type),
-			userRow.email === c.env.admin ? Promise.resolve(['*']) : permService.userPermKeys(c, userId)
+			c.get('admin') ? Promise.resolve(['*']) : permService.userPermKeys(c, userId)
 		]);
 
 		const user = {};
@@ -42,12 +41,12 @@ const userService = {
 		user.sendCount = userRow.sendCount;
 		user.email = userRow.email;
 		user.account = account;
-		user.name = account.name;
-		user.permKeys = permKeys;
+		user.name = account?.name || userRow.email;
+		user.permKeys = c.get('admin') ? permKeys : permKeys.filter(key => /^(?:email|account|my):/.test(key));
 		user.role = roleRow;
 		user.type = userRow.type;
 
-		if (c.env.admin === userRow.email) {
+		if (c.get('admin')) {
 			user.role = constant.ADMIN_ROLE
 			user.type = 0;
 		}
@@ -56,16 +55,6 @@ const userService = {
 	},
 
 
-	async resetPassword(c, params, userId) {
-
-		const { password } = params;
-
-		if (password.length < 6) {
-			throw new BizError(t('pwdMinLength'));
-		}
-		const { salt, hash } = await cryptoUtils.hashPassword(password);
-		await orm(c).update(user).set({ password: hash, salt: salt }).where(eq(user.userId, userId)).run();
-	},
 
 	selectByEmail(c, email) {
 		return orm(c).select().from(user).where(
@@ -225,7 +214,7 @@ const userService = {
 				sendAction.hasPerm = false;
 			}
 
-			if (user.email === c.env.admin) {
+			if (c.get('admin') && c.get('user').userId === user.userId) {
 				sendAction.sendType = constant.ADMIN_ROLE.sendType;
 				sendAction.sendCount = constant.ADMIN_ROLE.sendCount;
 				sendAction.hasPerm = true;
@@ -265,12 +254,6 @@ const userService = {
 			.run();
 	},
 
-	async setPwd(c, params) {
-
-		const { password, userId } = params;
-		await this.resetPassword(c, { password }, userId);
-		await c.env.kv.delete(KvConst.AUTH_INFO + userId);
-	},
 
 	async setStatus(c, params) {
 
@@ -321,48 +304,6 @@ const userService = {
 			.run();
 	},
 
-	async add(c, params) {
-
-		let { email, type, password } = params;
-
-		if (!c.env.domain.includes(emailUtils.getDomain(email))) {
-			throw new BizError(t('notEmailDomain'));
-		}
-
-		if (password.length < 6) {
-			throw new BizError(t('pwdMinLength'));
-		}
-
-		const accountRow = await accountService.selectByEmailIncludeDel(c, email);
-
-		if (accountRow && accountRow.isDel === isDel.DELETE) {
-			throw new BizError(t('isDelUser'));
-		}
-
-		if (accountRow) {
-			throw new BizError(t('isRegAccount'));
-		}
-
-		let role;
-		if (type === undefined) {
-			role = await roleService.selectDefaultRole(c);
-			type = role?.roleId;
-		} else {
-			role = await roleService.selectById(c, type);
-		}
-
-		if (!role) {
-			throw new BizError(t('roleNotExist'));
-		}
-
-		const { salt, hash } = await saltHashUtils.hashPassword(password);
-
-		const userId = await userService.insert(c, { email, password: hash, salt, type });
-
-		await userService.updateUserInfo(c, userId, true);
-
-		await accountService.insert(c, { userId: userId, email, type, name: emailUtils.getName(email) });
-	},
 
 	async resetDaySendCount(c) {
 		// 仅 UTC 0 点执行，便于配合每小时 cron

@@ -5,9 +5,6 @@ export function userList(params) {
     return http.get('/user/list', {params: {...params}})
 }
 
-export function userSetPwd(params) {
-    return http.put('/user/setPwd', params)
-}
 
 export function userSetStatus(params) {
     return http.put('/user/setStatus', params)
@@ -22,9 +19,6 @@ export function userDelete(userIds) {
     return http.delete('/user/delete', {params:{userIds: userIds + ''}})
 }
 
-export function userAdd(form) {
-    return http.post('/user/add', form)
-}
 
 export function userRestSendCount(userId) {
     return http.put('/user/resetSendCount', {userId})

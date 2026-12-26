@@ -243,8 +243,7 @@ function changeAside() {
 function clickLogout() {
   logoutLoading.value = true
   logout().then(() => {
-    localStorage.removeItem("token")
-    router.replace('/login')
+    location.replace('/login')
   }).finally(() => {
     logoutLoading.value = false
   })

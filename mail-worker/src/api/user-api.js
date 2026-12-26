@@ -9,10 +9,6 @@ app.delete('/user/delete', async (c) => {
 	return c.json(result.ok());
 });
 
-app.put('/user/setPwd', async (c) => {
-	await userService.setPwd(c, await c.req.json());
-	return c.json(result.ok());
-});
 
 app.put('/user/setStatus', async (c) => {
 	await userService.setStatus(c, await c.req.json());
@@ -29,10 +25,6 @@ app.get('/user/list', async (c) => {
 	return c.json(result.ok(data));
 });
 
-app.post('/user/add', async (c) => {
-	await userService.add(c, await c.req.json());
-	return c.json(result.ok());
-});
 
 app.put('/user/resetSendCount', async (c) => {
 	await userService.resetSendCount(c, await c.req.json());

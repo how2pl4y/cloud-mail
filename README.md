@@ -156,3 +156,18 @@ cloud-mail
 
 
 
+
+## 1017K 统一通行证
+
+此分支通过 Worker 的 `AUTH` 命名 Service Binding 接入 `1017-key` 的 `AuthService`，使用 `APP_ID=cloud-mail`。部署前配置 `APP_ORIGIN`、`AUTH_ORIGIN`，并将中心登记的 `APP_SECRET` 和独立生成的 `TX_SECRET` 设置为 Worker Secret。初始化数据库使用独立的 `INIT_SECRET`。如需保留 Telegram 邮件查看链接，配置 `TELEGRAM_LINK_SECRET`（仅验证邮件分享链接）。
+
+| 入口 | 授权及业务边界 |
+| --- | --- |
+| `/auth/*` | 1017K SDK 管理登录、回调、CSRF、退出、账号管理 |
+| `/api/identity/status`、`/api/identity/register` | 中心 `admin` 或 `member`，使用稳定的中心用户 ID 绑定新邮箱，注册时校验 CSRF、域名、地址冲突和默认角色限制 |
+| 邮箱、邮件、收藏、个人设置 | 已绑定且未禁用的中心 `member` 或 `admin`，继续检查本地角色、资源归属及配额，写操作校验 CSRF |
+| 系统设置、用户、角色、全体邮件、分析及开放 API 密钥生成 | 中心应用 `admin`，写操作校验 CSRF |
+| `/api/public/emailList` | 独立的开放 API 密钥 |
+| 网站配置、邮件 Webhook、Telegram 签名查看链接和现有静态资源 | 保留原有访问协议 |
+
+迁移已有账号先执行 `mail-worker/migrations/1017k.sql`，由管理员根据中心 `users.id` 和本地 `user.user_id` 确认并插入 `identity_binding`。已有邮箱不允许通过同名注册认领。未绑定的旧业务记录等待管理员后续授权和绑定。新登录验证后执行 `retire-legacy-login.sql`，清理旧用户会话 KV 并刷新设置缓存。邮件、邮箱、附件和其他业务记录保持原有 ID。

@@ -23,12 +23,7 @@
         <div>{{$t('emailAccount')}}</div>
         <div>{{ userStore.user.email }}</div>
       </div>
-      <div class="item">
-        <div>{{$t('password')}}</div>
-        <div>
-          <el-button type="primary" @click="pwdShow = true">{{$t('changePwdBtn')}}</el-button>
-        </div>
-      </div>
+      <div class="item"><div>1017K</div><a href="/auth/account">{{ $t('changePwdBtn') }}</a></div>
     </div>
     <div class="language">
       <div class="title">{{$t('language')}}</div>
@@ -51,18 +46,11 @@
         <el-button type="primary" @click="deleteConfirm">{{$t('deleteUserBtn')}}</el-button>
       </div>
     </div>
-    <el-dialog v-model="pwdShow" :title="$t('changePassword')" width="340">
-      <div class="update-pwd">
-        <el-input type="password" :placeholder="$t('newPassword')" v-model="form.password" autocomplete="off" @keyup.enter="submitPwd"/>
-        <el-input type="password" :placeholder="$t('confirmPassword')" v-model="form.newPwd" autocomplete="off" @keyup.enter="submitPwd"/>
-        <el-button type="primary" :loading="setPwdLoading" @click="submitPwd">{{$t('save')}}</el-button>
-      </div>
-    </el-dialog>
   </div>
 </template>
 <script setup>
 import {reactive, ref, defineOptions} from 'vue'
-import {resetPassword, userDelete} from "@/request/my.js";
+import {userDelete} from "@/request/my.js";
 import {useUserStore} from "@/store/user.js";
 import router from "@/router/index.js";
 import {accountSetName} from "@/request/account.js";
@@ -74,7 +62,6 @@ const { t } = useI18n()
 const accountStore = useAccountStore()
 const settingStore = useSettingStore()
 const userStore = useUserStore();
-const setPwdLoading = ref(false)
 const setNameShow = ref(false)
 const accountName = ref(null)
 const langSelect = ref(settingStore.lang)
@@ -133,11 +120,6 @@ function changeLang(lang) {
   window.location.reload()
 }
 
-const pwdShow = ref(false)
-const form = reactive({
-  password: '',
-  newPwd: '',
-})
 
 const deleteConfirm = () => {
   ElMessageBox.confirm(t('delAccountConfirm'), {
@@ -146,8 +128,7 @@ const deleteConfirm = () => {
     type: 'warning'
   }).then(() => {
     userDelete().then(() => {
-      localStorage.removeItem('token');
-      router.replace('/login');
+      location.replace('/login');
       ElMessage({
         message: t('delSuccessMsg'),
         type: 'success',
@@ -158,53 +139,6 @@ const deleteConfirm = () => {
 }
 
 
-function submitPwd() {
-
-  if (setPwdLoading.value) return
-
-  if (!form.password) {
-    ElMessage({
-      message: t('emptyPwdMsg'),
-      type: 'error',
-      plain: true,
-    })
-    return
-  }
-
-  if (form.password.length < 6) {
-    ElMessage({
-      message: t('pwdLengthMsg'),
-      type: 'error',
-      plain: true,
-    })
-    return
-  }
-
-  if (form.password !== form.newPwd) {
-    ElMessage({
-      message: t('confirmPwdFailMsg'),
-      type: 'error',
-      plain: true,
-    })
-    return
-  }
-
-  setPwdLoading.value = true
-  resetPassword(form.password).then(() => {
-    ElMessage({
-      message: t('saveSuccessMsg'),
-      type: 'success',
-      plain: true,
-    })
-    pwdShow.value = false
-    setPwdLoading.value = false
-    form.password = ''
-    form.newPwd = ''
-  }).catch(() => {
-    setPwdLoading.value = false
-  })
-
-}
 
 </script>
 <style scoped lang="scss">

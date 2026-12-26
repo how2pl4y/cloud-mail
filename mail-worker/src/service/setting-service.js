@@ -8,7 +8,6 @@ import constant from '../const/constant';
 import BizError from '../error/biz-error';
 import {t} from '../i18n/i18n'
 import verifyRecordService from './verify-record-service';
-import userContext from '../security/user-context';
 import domainUtils from '../utils/domain-uitls';
 
 const settingService = {
@@ -112,6 +111,9 @@ const settingService = {
 
 	async set(c, params) {
 		const settingData = await this.query(c);
+        for (const key of ['register', 'regKey', 'registerVerify', 'regVerifyCount', 'linuxdoClientId', 'linuxdoClientSecret', 'linuxdoSwitch', 'githubClientId', 'githubClientSecret', 'githubSwitch', 'googleClientId', 'googleClientSecret', 'googleSwitch']) {
+            delete params[key];
+        }
 		let resendTokens = { ...settingData.resendTokens, ...params.resendTokens };
 		Object.keys(resendTokens).forEach(domain => {
 			if (!resendTokens[domain]) delete resendTokens[domain];
@@ -191,24 +193,24 @@ const settingService = {
 	async websiteConfig(c) {
 
 		const settingRow = await this.get(c, true);
-		const token = await userContext.getToken(c);
+
 
 		return {
-			register: settingRow.register,
+
 			title: settingRow.title,
 			manyEmail: settingRow.manyEmail,
 			addEmail: settingRow.addEmail,
 			autoRefresh: settingRow.autoRefresh,
 			addEmailVerify: settingRow.addEmailVerify,
-			registerVerify: settingRow.registerVerify,
+
 			send: settingRow.send,
 			r2Domain: settingRow.r2Domain,
 			siteKey: settingRow.siteKey,
 			background: settingRow.background,
 			loginOpacity: settingRow.loginOpacity,
-			domainList: settingRow.loginDomain === 1 && !token ? [] : settingRow.domainList,
-			regKey: settingRow.regKey,
-			regVerifyOpen: settingRow.regVerifyOpen,
+			domainList: settingRow.loginDomain === 1 ? [] : settingRow.domainList,
+
+
 			addVerifyOpen: settingRow.addVerifyOpen,
 			noticeTitle: settingRow.noticeTitle,
 			noticeContent: settingRow.noticeContent,
@@ -219,12 +221,12 @@ const settingService = {
 			noticeOffset: settingRow.noticeOffset,
 			notice: settingRow.notice,
 			loginDomain: settingRow.loginDomain,
-			linuxdoClientId: settingRow.linuxdoClientId,
-			linuxdoSwitch: settingRow.linuxdoSwitch,
-			githubClientId: settingRow.githubClientId,
-			githubSwitch: settingRow.githubSwitch,
-			googleClientId: settingRow.googleClientId,
-			googleSwitch: settingRow.googleSwitch,
+
+
+
+
+
+
 			minEmailPrefix: settingRow.minEmailPrefix,
 			projectLink: settingRow.projectLink
 		};

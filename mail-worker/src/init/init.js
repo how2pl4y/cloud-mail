@@ -7,7 +7,7 @@ const dbInit = {
 
 		const secret = c.req.param('secret');
 
-		if (secret !== c.env.jwt_secret) {
+		if (!c.env.INIT_SECRET || secret !== c.env.INIT_SECRET) {
 			return c.text('❌ JWT secret mismatch');
 		}
 
@@ -32,6 +32,11 @@ const dbInit = {
 		await this.v3_1DB(c);
 		await this.v3_2DB(c);
 		await this.v3_3DB(c);
+        await c.env.db.batch([
+            c.env.db.prepare('CREATE TABLE IF NOT EXISTS identity_binding (center_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL UNIQUE)'),
+            c.env.db.prepare("DELETE FROM role_perm WHERE perm_id IN (SELECT perm_id FROM perm WHERE perm_key IN ('user:add','user:set-pwd') OR perm_key LIKE 'reg-key:%' OR name = '注册密钥')"),
+            c.env.db.prepare("DELETE FROM perm WHERE perm_key IN ('user:add','user:set-pwd') OR perm_key LIKE 'reg-key:%' OR name = '注册密钥'"),
+        ]);
 		await settingService.refresh(c);
 		return c.text('success');
 	},

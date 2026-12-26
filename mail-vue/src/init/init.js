@@ -6,6 +6,7 @@ import {permsToRouter} from "@/perm/perm.js";
 import router from "@/router";
 import {websiteConfig} from "@/request/setting.js";
 import i18n from "@/i18n/index.js";
+import { identityStatus } from "@/request/identity.js";
 
 export async function init() {
     document.title = '\u200B'
@@ -14,7 +15,7 @@ export async function init() {
     const userStore = useUserStore();
     const accountStore = useAccountStore();
 
-    const token = localStorage.getItem('token');
+    localStorage.removeItem('token');
     if (!settingStore.lang) {
         let lang = navigator.language.split('-')[0]
         lang = lang === 'zh' ? lang : 'en'
@@ -23,35 +24,20 @@ export async function init() {
 
     i18n.global.locale.value = settingStore.lang
 
-    let setting = null;
-
-    if (token) {
-        const userPromise = loginUserInfo().catch(e => {
-            console.error(e);
-            return null;
-        });
-
-        const [s, user] = await Promise.all([websiteConfig(), userPromise]);
-        setting = s;
-        settingStore.settings = setting;
-        settingStore.domainList = setting.domainList;
-        document.title = setting.title;
-
+    const [setting, identity] = await Promise.all([
+        websiteConfig(), identityStatus().catch(() => null),
+    ]);
+    settingStore.settings = setting;
+    settingStore.domainList = identity?.domains || setting.domainList;
+    document.title = setting.title;
+    userStore.identity = identity;
+    if (identity?.bound) {
+        const user = await loginUserInfo().catch(() => null);
         if (user) {
             accountStore.currentAccountId = user.account.accountId;
             accountStore.currentAccount = user.account;
             userStore.user = user;
-
-            const routers = permsToRouter(user.permKeys);
-            routers.forEach(routerData => {
-                router.addRoute('layout', routerData);
-            });
+            permsToRouter(user.permKeys).forEach(route => router.addRoute('layout', route));
         }
-
-    } else {
-        setting = await websiteConfig();
-        settingStore.settings = setting;
-        settingStore.domainList = setting.domainList;
-        document.title = setting.title;
     }
 }

@@ -29,7 +29,8 @@ app.onError((err, c) => {
 		return c.json(result.fail('请按照文档更新数据库<br/>Please update the database as documented',502));
 	}
 
-	return c.json(result.fail(err.message, err.code));
+	const status = [400, 401, 403, 409, 410, 503].includes(err.code) ? err.code : 200;
+    return c.json(result.fail(err.message, err.code), status);
 });
 
 export default app;

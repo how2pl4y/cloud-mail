@@ -1,5 +1,6 @@
 import {createRouter, createWebHistory} from 'vue-router'
 import NProgress from 'nprogress';
+import {useUserStore} from "@/store/user.js";
 import {useUiStore} from "@/store/ui.js";
 import {useSettingStore} from "@/store/setting.js";
 import {cvtR2Url} from "@/utils/convert.js";
@@ -98,7 +99,7 @@ router.beforeEach((to, from, next) => {
         }, 100)
     }
 
-    const token = localStorage.getItem('token')
+    const token = !!useUserStore().user.userId
 
     if (!token && !to.path.startsWith('/login')) {
         return next({name: 'login'})
@@ -110,7 +111,7 @@ router.beforeEach((to, from, next) => {
     }
 
     if (token && to.path.startsWith('/login')) {
-        return next(from.path)
+        return next({name: 'email'})
     }
 
     next()

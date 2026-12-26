@@ -35,10 +35,17 @@ run_worker_first = true
 #name = "email"
 
 
+[[services]]
+binding = "AUTH"
+service = "1017-key"
+entrypoint = "AuthService"
+
 [vars]
+APP_ID = "cloud-mail-dev"
+# Set the registered HTTPS origins and secrets in the environment before running this deployment.
+
 ai_model = ""
 analysis_cache = false
 orm_log = true
 domain = ["example.com", "example2.com", "example3.com", "example4.com"]
-admin = "admin@example.com"
-jwt_secret = "b7f29a1d-18e2-4d3b-941f-f6b2c97c02fd"
+mail_owner = "admin@example.com"
