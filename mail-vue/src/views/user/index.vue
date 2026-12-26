@@ -22,7 +22,7 @@
       <Icon class="icon" @click="changeTimeSort" icon="material-symbols-light:timer-arrow-up-outline" v-else width="28"
             height="28"/>
       <Icon class="icon" icon="ion:reload" width="18" height="18" @click="refresh"/>
-      <Icon class="icon" icon="uiw:delete" width="16" height="16" @click="delUser"/>
+      <Icon v-perm="'user:delete'" class="icon" icon="uiw:delete" width="16" height="16" @click="delUser"/>
     </div>
     <el-scrollbar ref="scrollbarRef" class="scrollbar">
       <div>
@@ -83,7 +83,7 @@
               <el-tag disable-transitions v-else-if="props.row.status === 1" type="danger">{{ $t('banned') }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column v-if="typeShow" :label="$t('tabRole')" min-width="140" prop="type">
+          <el-table-column v-if="typeShow" :label="$t('resourcePolicy')" min-width="140" prop="type">
             <template #default="props">
               <div class="type">
                 {{ toRoleName(props.row.type) }}
@@ -97,12 +97,12 @@
                 <el-button size="small" type="primary">{{ $t('action') }}</el-button>
                 <template #dropdown>
                   <el-dropdown-menu>
-                    <el-dropdown-item @click="openSetType(props.row)" >{{ $t('perm') }}</el-dropdown-item>
+                    <el-dropdown-item v-perm="'user:set-type'" @click="openSetType(props.row)" >{{ $t('perm') }}</el-dropdown-item>
                     <template v-if="props.row.type !== 0">
-                      <el-dropdown-item v-if="props.row.isDel !== 1" @click="setStatus(props.row)">
+                      <el-dropdown-item v-perm="'user:set-status'" v-if="props.row.isDel !== 1" @click="setStatus(props.row)">
                         {{ setStatusName(props.row) }}
                       </el-dropdown-item>
-                      <el-dropdown-item v-else @click="restore(props.row)">{{ $t('restore') }}</el-dropdown-item>
+                      <el-dropdown-item v-perm="'user:set-status'" v-else @click="restore(props.row)">{{ $t('restore') }}</el-dropdown-item>
                     </template>
                     <el-dropdown-item @click="openAccountList(props.row.userId)" >{{ $t('account') }}</el-dropdown-item>
                     <el-dropdown-item @click="openDetails(props.row)" >{{ $t('details') }}</el-dropdown-item>
@@ -171,7 +171,7 @@
               <el-button type="primary" size="small">{{t('action')}}</el-button>
               <template #dropdown>
                 <el-dropdown-menu>
-                  <el-dropdown-item @click="deleteAccount(props.row)">{{ $t('delete') }}</el-dropdown-item>
+                  <el-dropdown-item v-perm="'user:delete'" @click="deleteAccount(props.row)">{{ $t('delete') }}</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
             </el-dropdown>
@@ -248,7 +248,7 @@
             {{ formatSendType(userDetails) }}
           </el-tag>
           <el-button size="small" style="margin-left: 10px"
-                     v-if="userDetails.sendAction.hasPerm && userDetails.sendAction.sendCount"
+                     v-if="userDetails.sendAction.hasPerm && userDetails.sendAction.sendCount" v-perm="'user:reset-send'"
                      @click="resetSendCount(userDetails)" type="primary">{{ $t('reset') }}
           </el-button>
         </div>
@@ -270,15 +270,7 @@
     >
       <template #dropdown>
         <el-dropdown-menu>
-          <el-dropdown-item @click="openSetPwd(rightClickUser)">
-            <template #default>
-              <div class="right-dropdown-item">
-                <icon icon="fluent:fingerprint-20-filled" width="22" height="22" />
-                <span>{{t('changePassword')}}</span>
-              </div>
-            </template>
-          </el-dropdown-item>
-          <el-dropdown-item @click="openSetType(rightClickUser)">
+          <el-dropdown-item v-perm="'user:set-type'" @click="openSetType(rightClickUser)">
             <template #default>
               <div class="right-dropdown-item">
                 <icon icon="fluent:lock-closed-16-regular" width="21" height="21" />
@@ -288,12 +280,12 @@
           </el-dropdown-item>
           <el-dropdown-item v-if="rightClickUser.type !== 0">
             <template #default>
-              <div class="right-dropdown-item" v-if="rightClickUser.isDel !== 1" @click="setStatus(rightClickUser)" >
+              <div class="right-dropdown-item" v-if="rightClickUser.isDel !== 1" v-perm="'user:set-status'" @click="setStatus(rightClickUser)" >
                 <Icon icon="ion:reload" v-if="rightClickUser.status" style="margin-left: 1px;margin-right: 1px" width="19" height="19" />
                 <Icon icon="ion:ban-outline" v-else style="margin-left: 1px;margin-right: 1px" width="19" height="19" />
                 <span>{{ setRightStatusName(rightClickUser) }}</span>
               </div>
-              <div class="right-dropdown-item" v-else @click="restore(rightClickUser)">
+              <div class="right-dropdown-item" v-else v-perm="'user:set-status'" @click="restore(rightClickUser)">
                 <Icon icon="ion:reload" style="margin-left: 1px;margin-right: 1px" width="19" height="19" />
                 <span>{{ t('restoreUser') }}</span>
               </div>

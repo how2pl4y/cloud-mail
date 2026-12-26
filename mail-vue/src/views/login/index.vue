@@ -5,6 +5,7 @@
       <h1>{{ settingStore.settings.title || 'Cloud Mail' }}</h1>
       <template v-if="identity && !identity.bound">
         <p>{{ zh ? `已登录 1017K：${identity.username}` : `Signed in as ${identity.username}` }}</p>
+        <template v-if="identity.permissions?.includes('account:register')">
         <p>{{ zh ? '创建并绑定一个新的邮箱地址。已有邮箱请联系管理员绑定。' : 'Create and bind a new address. Ask an administrator to bind an existing mailbox.' }}</p>
         <el-input v-model="prefix" :placeholder="zh ? '邮箱名称' : 'Mailbox name'" @keyup.enter="register">
           <template #append>
@@ -14,6 +15,8 @@
           </template>
         </el-input>
         <el-button type="primary" :loading="loading" :disabled="!prefix || !domain" @click="register">{{ zh ? '创建并绑定邮箱' : 'Create and bind mailbox' }}</el-button>
+        </template>
+        <p v-else>{{ $t('bindingPermissionRequired') }}</p>
         <el-button text @click="signOut">{{ zh ? '退出登录' : 'Sign out' }}</el-button>
       </template>
       <template v-else>

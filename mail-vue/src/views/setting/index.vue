@@ -13,7 +13,7 @@
           </span>
           <span v-else class="user-name">
             <span >{{ userStore.user.name }}</span>
-            <span class="edit-name" @click="showSetName">
+            <span class="edit-name" v-perm="'account:set'" @click="showSetName">
              {{$t('change')}}
             </span>
           </span>

@@ -11,40 +11,28 @@ import verifyUtils from '../utils/verify-utils';
 import { t } from '../i18n/i18n.js';
 import emailUtils from '../utils/email-utils';
 
+function resourcePolicy(params) {
+    const { name, description, banEmail = [], availDomain = [], sendType = 'count', sendCount = 0, accountCount = 0, sort = 0 } = params;
+    if (typeof name !== 'string' || !name.trim()) throw new BizError(t('emptyRoleName'));
+    if (!Array.isArray(banEmail) || banEmail.some(item => typeof item !== 'string' || (!verifyUtils.isEmail(item) && !verifyUtils.isDomain(item) && item !== '*'))) {
+        throw new BizError(t('notEmail'));
+    }
+    if (!Array.isArray(availDomain) || availDomain.some(item => typeof item !== 'string' || !verifyUtils.isDomain(item))) {
+        throw new BizError('Invalid mail domain', 400);
+    }
+    if (!['count', 'day', 'internal', 'ban'].includes(sendType) ||
+        [sendCount, accountCount, sort].some(value => value != null && (!Number.isInteger(value) || value < 0))) {
+        throw new BizError('Invalid resource policy limit', 400);
+    }
+    return { name: name.trim(), description, banEmail: banEmail.join(','), availDomain: availDomain.join(','),
+        sendType, sendCount: sendCount ?? 0, accountCount: accountCount ?? 0, sort: sort ?? 0 };
+}
+
 const roleService = {
 
-	async add(c, params, userId) {
-
-		let { name, permIds, banEmail, availDomain } = params;
-
-		if (!name) {
-			throw new BizError(t('emptyRoleName'));
-		}
-
-		let roleRow = await orm(c).select().from(role).where(eq(role.name, name)).get();
-
-		const notEmailIndex = banEmail.findIndex(item => (!verifyUtils.isEmail(item) && !verifyUtils.isDomain(item)) && item !== "*");
-
-		if (notEmailIndex > -1) {
-			throw new BizError(t('notEmail'));
-		}
-
-		banEmail = banEmail.join(',');
-
-		availDomain = availDomain.join(',');
-
-		roleRow = await orm(c).insert(role).values({...params, banEmail, availDomain, userId}).returning().get();
-
-		if (permIds.length === 0) {
-			return;
-		}
-
-		const rolePermList = permIds.map(permId => ({ permId, roleId: roleRow.roleId }));
-
-		await orm(c).insert(rolePerm).values(rolePermList).run();
-
-
-	},
+    async add(c, params, userId) {
+        await orm(c).insert(role).values({ ...resourcePolicy(params), userId, isDefault: 0 }).run();
+    },
 
 	async roleList(c) {
 
@@ -54,43 +42,19 @@ const roleService = {
 			.where(eq(perm.type, permConst.type.BUTTON)).all();
 
 		roleList.forEach(role => {
-			role.banEmail = role.banEmail.split(",").filter(item => item !== "");
-			role.availDomain = role.availDomain.split(",").filter(item => item !== "");
+			role.banEmail = (role.banEmail || '').split(",").filter(item => item !== "");
+			role.availDomain = (role.availDomain || '').split(",").filter(item => item !== "");
 			role.permIds = permList.filter(perm => perm.roleId === role.roleId).map(perm => perm.permId);
 		});
 
 		return roleList;
 	},
 
-	async setRole(c, params) {
-
-		let { name, permIds, roleId, banEmail, availDomain } = params;
-
-		if (!name) {
-			throw new BizError(t('emptyRoleName'));
-		}
-
-		delete params.isDefault
-
-		const notEmailIndex = banEmail.findIndex(item => (!verifyUtils.isEmail(item) && !verifyUtils.isDomain(item)) && item !== "*")
-
-		if (notEmailIndex > -1) {
-			throw new BizError(t('notEmail'));
-		}
-
-		banEmail = banEmail.join(',')
-
-		availDomain = availDomain.join(',')
-
-		await orm(c).update(role).set({...params, banEmail, availDomain}).where(eq(role.roleId, roleId)).run();
-		await orm(c).delete(rolePerm).where(eq(rolePerm.roleId, roleId)).run();
-
-		if (permIds.length > 0) {
-			const rolePermList = permIds.map(permId => ({ permId, roleId: roleId }));
-			await orm(c).insert(rolePerm).values(rolePermList).run();
-		}
-
-	},
+    async setRole(c, params) {
+        const { roleId } = params;
+        if (!await this.selectById(c, roleId)) throw new BizError(t('roleNotExist'));
+        await orm(c).update(role).set(resourcePolicy(params)).where(eq(role.roleId, roleId)).run();
+    },
 
 	async delete(c, params) {
 
@@ -128,27 +92,23 @@ const roleService = {
 		if (!roleRow) {
 			throw new BizError(t('roleNotExist'));
 		}
-		await orm(c).update(role).set({ isDefault: 0 }).run();
-		await orm(c).update(role).set({ isDefault: 1 }).where(eq(role.roleId, params.roleId)).run();
+		await c.env.db.batch([
+            c.env.db.prepare('UPDATE role SET is_default = 0'),
+            c.env.db.prepare('UPDATE role SET is_default = 1 WHERE role_id = ?').bind(params.roleId),
+        ]);
 	},
 
 	selectById(c, roleId) {
 		return orm(c).select().from(role).where(eq(role.roleId, roleId)).get();
 	},
 
-	selectByIdsHasPermKey(c, types, permKey) {
-		return orm(c).select({ roleId: role.roleId, sendType: role.sendType, sendCount: role.sendCount }).from(perm)
-			.leftJoin(rolePerm, eq(perm.permId, rolePerm.permId))
-			.leftJoin(role, eq(role.roleId, rolePerm.roleId))
-			.where(and(eq(perm.permKey, permKey), inArray(role.roleId, types))).all();
-	},
+    selectByIds(c, types) {
+        return orm(c).select().from(role).where(inArray(role.roleId, types)).all();
+    },
 
-	selectByIdsAndSendType(c, permKey, sendType) {
-		return orm(c).select({ roleId: role.roleId }).from(perm)
-			.leftJoin(rolePerm, eq(perm.permId, rolePerm.permId))
-			.leftJoin(role, eq(role.roleId, rolePerm.roleId))
-			.where(and(eq(perm.permKey, permKey), eq(role.sendType, sendType))).all();
-	},
+    selectBySendType(c, sendType) {
+        return orm(c).select({ roleId: role.roleId }).from(role).where(eq(role.sendType, sendType)).all();
+    },
 
 	selectByUserId(c, userId) {
 		return orm(c).select(role).from(user).leftJoin(role, eq(role.roleId, user.type)).where(eq(user.userId, userId)).get();

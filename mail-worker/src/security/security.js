@@ -1,20 +1,13 @@
 import BizError from '../error/biz-error';
 import constant from '../const/constant';
 import KvConst from '../const/kv-const';
-import permService from '../service/perm-service';
+import { effectivePermissions, ROUTE_PERMISSIONS } from './permissions';
 import { t } from '../i18n/i18n';
 import app from '../hono/hono';
 import { identityClient, localIdentity } from './identity';
 
 const publicRoutes = new Set(['/setting/websiteConfig', '/webhooks']);
 const retiredRoutes = /^(?:\/login|\/register|\/logout|\/oauth|\/regKey|\/user\/add|\/user\/setPwd|\/my\/resetPassword|\/public\/addUser)(?:\/|$)/;
-const adminRoutes = /^\/(?:user|role|allEmail|analysis|setting)(?:\/|$)/;
-const permissions = {
-    '/email/send': 'email:send', '/email/delete': 'email:delete',
-    '/account/list': 'account:query', '/account/add': 'account:add', '/account/delete': 'account:delete',
-    '/my/delete': 'my:delete',
-};
-
 app.use('*', async (c, next) => {
     const path = c.req.path;
     if (retiredRoutes.test(path)) throw new BizError('This login or registration endpoint has been retired', 410);
@@ -35,18 +28,17 @@ app.use('*', async (c, next) => {
     }
     c.header('Cache-Control', 'no-store');
     c.set('centerUser', centerUser);
+    const effective = effectivePermissions(centerUser);
+    c.set('permissions', effective);
     const user = await localIdentity(c, centerUser);
-    if (path === '/identity/status' || path === '/identity/register') return next();
-    if (!user) throw new BizError('Bind a Cloud Mail address first', 409);
-    const admin = centerUser.role === 'admin';
-    c.set('user', user);
-    c.set('admin', admin);
-    if (!admin) {
-        if (adminRoutes.test(path) || path === '/public/genToken') throw new BizError(t('unauthorized'), 403);
-        const permission = permissions[path];
-        if (permission && !(await permService.userPermKeys(c, user.userId)).includes(permission)) {
-            throw new BizError(t('unauthorized'), 403);
-        }
+    if (path === '/identity/status') return next();
+    const required = ROUTE_PERMISSIONS[path];
+    if (!required || (required.length && !required.some(permission => effective.includes(permission)))) {
+        throw new BizError(t('unauthorized'), 403);
     }
+    if (path === '/identity/register') return next();
+    if (!user) throw new BizError('Bind a Cloud Mail address first', 409);
+    c.set('user', user);
+    c.set('admin', centerUser.role === 'admin');
     return next();
 });

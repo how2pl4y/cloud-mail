@@ -6,12 +6,12 @@
         <div>{{settingStore.settings.title}}</div>
       </div>
       <el-menu :collapse="false" text-color="#fff" active-text-color="#fff" style="margin-top: 10px">
-        <el-menu-item @click="router.push({name: 'email'})" index="email"
+        <el-menu-item @click="router.push({name: 'email'})" index="email" v-perm="'email:query'"
                       :class="route.meta.name === 'email' ? 'choose-item' : ''">
           <Icon icon="hugeicons:mailbox-01" width="20" height="20" />
           <span class="menu-name" style="margin-left: 16px">{{$t('inbox')}}</span>
         </el-menu-item>
-        <el-menu-item @click="router.push({name: 'send'})" index="send" v-perm="'email:send'"
+        <el-menu-item @click="router.push({name: 'send'})" index="send" v-perm="'email:send'" v-if="hasPerm('email:query')"
                       :class="route.meta.name === 'send' ? 'choose-item' : ''">
           <Icon icon="cil:send" width="20" height="20" />
           <span class="menu-name" style="margin-left: 16px">{{$t('sent')}}</span>
@@ -21,7 +21,7 @@
           <Icon icon="ep:document" width="19" height="19" />
           <span class="menu-name" style="margin-left: 17px">{{$t('drafts')}}</span>
         </el-menu-item>
-        <el-menu-item @click="router.push({name: 'star'})" index="star"
+        <el-menu-item @click="router.push({name: 'star'})" index="star" v-perm="'email:query'"
                       :class="route.meta.name === 'star' ? 'choose-item' : ''">
           <Icon icon="solar:star-line-duotone" width="20" height="20" />
           <span class="menu-name" style="margin-left: 16px">{{$t('starred')}}</span>
@@ -67,6 +67,7 @@
 <script setup>
 import router from "@/router/index.js";
 import { useRoute } from "vue-router";
+import { hasPerm } from "@/perm/perm.js";
 import {Icon} from "@iconify/vue";
 import {useSettingStore} from "@/store/setting.js";
 

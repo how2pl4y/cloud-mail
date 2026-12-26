@@ -8,7 +8,6 @@ import kvConst from '../const/kv-const';
 import KvConst from '../const/kv-const';
 import emailService from './email-service';
 import dayjs from 'dayjs';
-import permService from './perm-service';
 import roleService from './role-service';
 import emailUtils from '../utils/email-utils';
 import constant from '../const/constant';
@@ -30,10 +29,9 @@ const userService = {
 		}
 
 		await this.updateUserInfo(c, userId);
-		const [account, roleRow, permKeys] = await Promise.all([
+		const [account, roleRow] = await Promise.all([
 			accountService.selectByEmailIncludeDel(c, userRow.email),
-			roleService.selectById(c, userRow.type),
-			c.get('admin') ? Promise.resolve(['*']) : permService.userPermKeys(c, userId)
+			roleService.selectById(c, userRow.type)
 		]);
 
 		const user = {};
@@ -42,7 +40,8 @@ const userService = {
 		user.email = userRow.email;
 		user.account = account;
 		user.name = account?.name || userRow.email;
-		user.permKeys = c.get('admin') ? permKeys : permKeys.filter(key => /^(?:email|account|my):/.test(key));
+		user.permKeys = c.get('permissions');
+		user.centerRole = c.get('centerUser').role;
 		user.role = roleRow;
 		user.type = userRow.type;
 
@@ -180,7 +179,7 @@ const userService = {
 			emailService.selectUserEmailCountList(c, userIds, emailConst.type.SEND, isDel.DELETE),
 			accountService.selectUserAccountCountList(c, userIds),
 			accountService.selectUserAccountCountList(c, userIds, isDel.DELETE),
-			roleService.selectByIdsHasPermKey(c, types,'email:send')
+			roleService.selectByIds(c, types)
 		]);
 
 		const receiveMap = Object.fromEntries(emailCounts.map(item => [item.userId, item.count]));
@@ -310,7 +309,7 @@ const userService = {
 		if (new Date().getUTCHours() !== 0) {
 			return;
 		}
-		const roleList = await roleService.selectByIdsAndSendType(c, 'email:send', roleConst.sendType.DAY);
+		const roleList = await roleService.selectBySendType(c, roleConst.sendType.DAY);
 		const roleIds = roleList.map(action => action.roleId);
 		await orm(c).update(user).set({ sendCount: 0 }).where(inArray(user.type, roleIds)).run();
 	},

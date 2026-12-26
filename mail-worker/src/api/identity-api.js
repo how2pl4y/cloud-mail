@@ -7,7 +7,11 @@ app.get('/identity/status', async c => {
     const centerUser = c.get('centerUser');
     const user = await localIdentity(c, centerUser);
     const { domainList } = await settingService.query(c);
-    return c.json(result.ok({ bound: !!user, username: centerUser.username, domains: domainList }));
+    return c.json(result.ok({
+        bound: !!user, username: centerUser.username, role: centerUser.role,
+        permissions: c.get('permissions'), domains: domainList,
+        managementUrl: c.env.AUTH_ORIGIN + '/account/admin',
+    }));
 });
 
 app.post('/identity/register', async c => {

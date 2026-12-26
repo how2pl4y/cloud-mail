@@ -1,9 +1,11 @@
 <template>
   <div class="perm-box">
     <div class="header-actions">
-      <Icon class="icon" icon="ion:add-outline" width="23" height="23" @click="openAddRole"/>
+      <Icon v-perm="'role:add'" class="icon" icon="ion:add-outline" width="23" height="23" @click="openAddRole"/>
       <Icon class="icon" icon="ion:reload" width="18" height="18" @click="refresh"/>
+      <a class="auth-link" :href="userStore.identity?.managementUrl" target="_blank" rel="noopener">{{ $t('identityAuthorization') }}</a>
     </div>
+    <p class="permission-note">{{ $t('identityPolicyNote') }}</p>
     <el-scrollbar class="perm-scrollbar">
       <div class="loading" :class="tableLoading ? 'loading-show' : 'loading-hide'"
            :style="first ? 'background: transparent' : ''">
@@ -37,9 +39,9 @@
               <el-button size="small" type="primary">{{ $t('action') }}</el-button>
               <template #dropdown>
                 <el-dropdown-menu>
-                  <el-dropdown-item @click="openRoleSet(props.row)">{{ $t('change') }}</el-dropdown-item>
-                  <el-dropdown-item @click="setDef(props.row)">{{ $t('default') }}</el-dropdown-item>
-                  <el-dropdown-item @click="delRole(props.row)">{{ $t('delete') }}</el-dropdown-item>
+                  <el-dropdown-item v-perm="'role:set'" @click="openRoleSet(props.row)">{{ $t('change') }}</el-dropdown-item>
+                  <el-dropdown-item v-perm="'role:set'" @click="setDef(props.row)">{{ $t('default') }}</el-dropdown-item>
+                  <el-dropdown-item v-perm="'role:delete'" @click="delRole(props.row)">{{ $t('delete') }}</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
             </el-dropdown>
@@ -96,45 +98,21 @@
           <el-input-number :placeholder="$t('order')" :min="0" :max="9999" v-model.number="form.sort"
                            controls-position="right" autocomplete="off"/>
         </div>
-        <el-radio-group v-model="expand" size="small" @change="expandChange" class="perm-expand">
-          <el-radio-button :label="$t('expand')" :value="true"/>
-          <el-radio-button :label="$t('collapse')" :value="false"/>
-        </el-radio-group>
-        <el-tree
-            :expand-on-click-node="false"
-            :check-on-click-node="false"
-            ref="tree"
-            :data="treeList"
-            show-checkbox
-            node-key="permId"
-            :default-expand-all="expand"
-            :props="{
-              label: 'name'
-            }"
-        >
-          <template #default="{ node, data }">
-            <div>
-              <span>{{ node.label }}</span>
-              <span class="send-num" v-if="data.permKey === 'email:send'" @click.stop>
-                <el-input-number v-if="form.sendType === 'day' || form.sendType === 'count'" v-model="form.sendCount" controls-position="right" :min="0" :max="99999" size="small"
-                                 :placeholder="$t('total')">
-                </el-input-number>
-                  <el-select v-model="form.sendType" placeholder="Select" size="small"
-                             :style="`width: ${ locale === 'zh' ? 65 : 85 }px;margin-left: 5px;`">
-                    <el-option :label="$t('total')" value="count"/>
-                    <el-option :label="$t('daily')" value="day"/>
-                    <el-option :label="$t('internal')" value="internal"/>
-                    <el-option :label="$t('btnBan')" value="ban"/>
-                  </el-select>
-              </span>
-              <span class="send-num" v-if="data.permKey === 'account:add'" @click.stop>
-                <el-input-number v-model="form.accountCount" controls-position="right" :min="0" :max="99999"
-                                 size="small" :placeholder="$t('total')">
-                </el-input-number>
-              </span>
-            </div>
-          </template>
-        </el-tree>
+        <div class="quota-setting">
+          <span>{{ $t('sendCount') }}</span>
+          <el-select v-model="form.sendType" size="small" style="width: 120px">
+            <el-option :label="$t('total')" value="count"/>
+            <el-option :label="$t('daily')" value="day"/>
+            <el-option :label="$t('internal')" value="internal"/>
+            <el-option :label="$t('btnBan')" value="ban"/>
+          </el-select>
+          <el-input-number v-if="form.sendType === 'day' || form.sendType === 'count'"
+                           v-model="form.sendCount" :min="0" :max="99999" size="small"/>
+        </div>
+        <div class="quota-setting">
+          <span>{{ $t('accountCount') }}</span>
+          <el-input-number v-model="form.accountCount" :min="0" :max="99999" size="small"/>
+        </div>
         <el-button class="btn" type="primary" :loading="permLoading" @click="roleFormClick"
         >{{ $t('save') }}
         </el-button>
@@ -144,8 +122,8 @@
 </template>
 <script setup>
 import {Icon} from "@iconify/vue";
-import {defineOptions, nextTick, reactive, ref} from "vue";
-import {roleAdd, roleDelete, rolePermTree, roleRoleList, roleSet, roleSetDef} from "@/request/role.js";
+import {defineOptions, reactive, ref} from "vue";
+import {roleAdd, roleDelete, roleRoleList, roleSet, roleSetDef} from "@/request/role.js";
 import loading from '@/components/loading/index.vue';
 import {useRoleStore} from "@/store/role.js";
 import {useUserStore} from "@/store/user.js";
@@ -162,9 +140,7 @@ const {t, locale} = useI18n();
 const userStore = useUserStore();
 const roleStore = useRoleStore();
 const roleFormShow = ref(false)
-const treeList = reactive([])
 const roles = ref([])
-const tree = ref({})
 const permLoading = ref(false)
 const tableLoading = ref(false)
 const desShow = ref(true)
@@ -192,15 +168,11 @@ const form = reactive({
 
 let domainOptions = []
 
-const expand = ref(false)
 
 let chooseRole = {}
 
 refresh()
 
-rolePermTree().then(tree => {
-  treeList.push(...tree)
-})
 
 domainOptions = domainList.map(domain => {
   const cleanDomain = domain.replace(/^@/, '');
@@ -271,20 +243,6 @@ function delRole(role) {
   });
 }
 
-function expandChange(e) {
-  if (e) {
-    const nodes = tree.value?.store.nodesMap;
-    for (const key in nodes) {
-      nodes[key].expanded = true;
-    }
-  } else {
-    const nodes = tree.value?.store.nodesMap;
-    for (const key in nodes) {
-      nodes[key].expanded = false;
-    }
-  }
-
-}
 
 function setRole() {
 
@@ -298,9 +256,6 @@ function setRole() {
   }
 
   const params = {...form, roleId: chooseRole.roleId}
-  const checkedId = tree.value.getCheckedKeys()
-  const halfId = tree.value.getHalfCheckedKeys()
-  params.permIds = [...checkedId, ...halfId]
 
   permLoading.value = true
   roleSet(params).then(() => {
@@ -332,7 +287,6 @@ function resetForm() {
   form.accountCount = 0
   form.banEmail = []
   form.availDomain = []
-  tree.value.setCheckedKeys([])
 }
 
 function openRoleSet(role) {
@@ -346,11 +300,8 @@ function openRoleSet(role) {
   form.sendType = role.sendType
   form.sendCount = role.sendCount
   form.accountCount = role.accountCount
-  form.banEmail = role.banEmail
-  form.availDomain = role.availDomain
-  nextTick(() => {
-    tree.value.setCheckedKeys(role.permIds)
-  })
+  form.banEmail = [...role.banEmail]
+  form.availDomain = [...role.availDomain]
 }
 
 
@@ -362,9 +313,6 @@ function openAddRole() {
 
 function addRole() {
   const params = {...form}
-  const checkedId = tree.value.getCheckedKeys()
-  const halfId = tree.value.getHalfCheckedKeys()
-  params.permIds = [...checkedId, ...halfId]
 
   permLoading.value = true
   roleAdd(params).then(() => {
@@ -384,7 +332,7 @@ function addRole() {
 
 function refresh() {
   tableLoading.value = true
-  roles.length = 0
+  roles.value = []
   getRoleList()
 }
 
@@ -422,17 +370,13 @@ window.onresize = () => {
   width: 100%;
 
   .perm-scrollbar {
-    height: 100%;
+    height: calc(100% - 90px);
   }
 }
 
-.send-num {
-  margin-left: 10px;
-
-  .el-input-number {
-    width: 95px;
-  }
-}
+.quota-setting { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.permission-note { margin: 12px 15px; color: var(--el-text-color-secondary); font-size: 13px; }
+.auth-link { color: var(--el-color-primary); font-size: 14px; }
 
 .def-tag {
   margin-left: 10px;

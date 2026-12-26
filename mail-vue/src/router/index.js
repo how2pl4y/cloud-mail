@@ -1,6 +1,7 @@
 import {createRouter, createWebHistory} from 'vue-router'
 import NProgress from 'nprogress';
 import {useUserStore} from "@/store/user.js";
+import { hasPerm } from "@/perm/perm.js";
 import {useUiStore} from "@/store/ui.js";
 import {useSettingStore} from "@/store/setting.js";
 import {cvtR2Url} from "@/utils/convert.js";
@@ -18,6 +19,7 @@ const routes = [
                 component: () => import('@/views/email/index.vue'),
                 meta: {
                     title: 'inbox',
+                    permissions: ['email:query'],
                     name: 'email',
                     menu: true
                 }
@@ -28,6 +30,7 @@ const routes = [
                 component: () => import('@/views/content/index.vue'),
                 meta: {
                     title: 'message',
+                    permissions: ['email:query', 'all-email:query'],
                     name: 'content',
                     menu: false
                 }
@@ -48,6 +51,7 @@ const routes = [
                 component: () => import('@/views/star/index.vue'),
                 meta: {
                     title: 'starred',
+                    permissions: ['email:query'],
                     name: 'star',
                     menu: true
                 }
@@ -111,9 +115,12 @@ router.beforeEach((to, from, next) => {
     }
 
     if (token && to.path.startsWith('/login')) {
-        return next({name: 'email'})
+        return next({name: hasPerm('email:query') ? 'email' : 'setting'})
     }
 
+    if (token && to.meta.permissions && !to.meta.permissions.some(hasPerm)) {
+        return next({name: 'setting'});
+    }
     next()
 
 })
