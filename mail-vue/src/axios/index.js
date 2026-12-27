@@ -82,6 +82,11 @@ http.interceptors.response.use((res) => {
             return Promise.reject(error.response?.data || error)
         }
         const payload = error.response?.data;
+        if (payload?.reason === 'guest' && location.pathname !== '/login') {
+            // Refresh the session view and remove any previously mounted mailbox pages.
+            location.replace('/login');
+            return Promise.reject(payload);
+        }
         if (payload?.code) {
             if (payload.code === 401) {
                 useUserStore().user = {};

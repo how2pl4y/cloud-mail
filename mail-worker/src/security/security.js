@@ -1,7 +1,7 @@
 import BizError from '../error/biz-error';
 import constant from '../const/constant';
 import KvConst from '../const/kv-const';
-import { effectivePermissions, ROUTE_PERMISSIONS } from './permissions';
+import { applicationRole, effectivePermissions, ROUTE_PERMISSIONS } from './permissions';
 import { t } from '../i18n/i18n';
 import app from '../hono/hono';
 import { identityClient, localIdentity } from './identity';
@@ -22,16 +22,21 @@ app.use('*', async (c, next) => {
     const guard = await key.requireUser(c.req.raw);
     if (!guard.ok) throw new BizError('1017K authentication required', guard.response.status);
     const centerUser = guard.user;
-    if (!['admin', 'member'].includes(centerUser.role)) throw new BizError(t('unauthorized'), 403);
+    const role = applicationRole(centerUser);
+    if (!role) throw new BizError(t('unauthorized'), 403);
     if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method) && !await key.verifyCsrf(c.req.raw)) {
         throw new BizError('Invalid CSRF token', 403);
     }
     c.header('Cache-Control', 'no-store');
     c.set('centerUser', centerUser);
-    const effective = effectivePermissions(centerUser);
+    c.set('applicationRole', role);
+    if (role === 'guest' && path !== '/identity/status') {
+        return c.json({ code: 403, message: t('unauthorized'), reason: 'guest' }, 403);
+    }
+    const effective = effectivePermissions(role);
     c.set('permissions', effective);
-    const user = await localIdentity(c, centerUser);
     if (path === '/identity/status') return next();
+    const user = await localIdentity(c, centerUser);
     const required = ROUTE_PERMISSIONS[path];
     if (!required || (required.length && !required.some(permission => effective.includes(permission)))) {
         throw new BizError(t('unauthorized'), 403);
@@ -39,6 +44,6 @@ app.use('*', async (c, next) => {
     if (path === '/identity/register') return next();
     if (!user) throw new BizError('Bind a Cloud Mail address first', 409);
     c.set('user', user);
-    c.set('admin', centerUser.role === 'admin');
+    c.set('admin', role === 'admin');
     return next();
 });

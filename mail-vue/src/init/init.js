@@ -31,7 +31,7 @@ export async function init() {
     settingStore.domainList = identity?.domains || setting.domainList;
     document.title = setting.title;
     userStore.identity = identity;
-    if (identity?.bound) {
+    if (identity?.bound && !identity.loginOnly) {
         const user = await loginUserInfo().catch(() => null);
         if (user) {
             accountStore.currentAccountId = user.account.accountId;

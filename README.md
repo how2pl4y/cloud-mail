@@ -164,9 +164,9 @@ cloud-mail
 | 入口 | 授权及业务边界 |
 | --- | --- |
 | `/auth/*` | 1017K SDK 管理登录、回调、CSRF、退出、账号管理 |
-| `/api/identity/status`、`/api/identity/register` | 中心 `admin` 或 `member`，注册另需 `account:register`，使用稳定的中心用户 ID 绑定新邮箱，校验 CSRF、域名、地址冲突及默认资源策略 |
-| 邮箱、邮件、收藏、个人设置 | 已绑定且未禁用的中心 `member` 或 `admin`，逐项校验中心权限、资源归属及配额，写操作校验 CSRF |
-| 系统设置、用户、角色、全体邮件、分析及开放 API 密钥生成 | 中心应用 `admin` 且具备对应的管理权限，写操作校验 CSRF |
+| `/api/identity/status`、`/api/identity/register` | `admin` 或 `user` 可以创建绑定邮箱，绑定使用中心稳定用户 ID，校验 CSRF、域名、地址冲突及默认资源策略；`guest` 仅可查询登录状态 |
+| 邮箱、邮件、收藏、个人设置 | 已绑定且未禁用的 `user` 或 `admin`，检查权限范围、资源归属及配额，写操作校验 CSRF |
+| 系统设置、用户、角色、全体邮件、分析及开放 API 密钥生成 | `admin`，写操作校验 CSRF |
 | `/api/public/emailList` | 独立的开放 API 密钥 |
 | 网站配置、邮件 Webhook、Telegram 签名查看链接和现有静态资源 | 保留原有访问协议 |
 
@@ -174,36 +174,14 @@ cloud-mail
 
 ### 1017K 应用权限配置
 
-在中心服务管理的 `cloud-mail` 卡片中，填写用户、角色和需要授予的权限，权限之间用英文逗号分隔。应用角色限定权限范围，每项权限均需明确授予，包括 `admin`。角色为 `member` 的账户无法获得跨用户的管理权限，即使在其权限列表中填写管理权限。
+在 1017K 服务管理的 `cloud-mail` 卡片中，为用户填写下列三个角色之一，并将「应用权限」填写为同名的单个值。
 
-| 普通功能权限 | 用途 |
-| --- | --- |
-| `account:register` | 首次创建并绑定新邮箱 |
-| `account:query` | 查看自己的邮箱地址列表 |
-| `account:add`、`account:set`、`account:delete` | 添加、修改、删除自己的邮箱地址 |
-| `email:query` | 查看、标记已读、收藏自己的邮件 |
-| `email:send`、`email:delete` | 发送和删除自己的邮件 |
-| `my:delete` | 注销自己的 Cloud Mail 账号 |
+| 应用角色 | 应用权限 | 功能范围 |
+| --- | --- | --- |
+| `admin` | `admin` | 自己的邮箱和邮件，用户管理、资源策略、全体邮件、系统设置、统计与开放 API 管理 |
+| `user` | `user` | 首次创建并绑定一个 Cloud Mail 账号，管理个人邮箱、收发邮件、收藏与个人设置 |
+| `guest` | `guest` | 仅登录页，无邮箱注册、读取、写入或管理功能 |
 
-普通用户完整功能权限（角色 `member`）：
+角色与同名权限必须同时匹配。应用在后台自动展开对应的操作能力。每个 `admin` 或 `user` 1017K 账号最多绑定一个 Cloud Mail 用户账户，额外邮箱数量及发件限制由本地资源策略决定。
 
-```text
-account:register,account:query,account:add,account:set,account:delete,email:query,email:send,email:delete,my:delete
-```
-
-| 管理权限（仅角色 `admin`） | 用途 |
-| --- | --- |
-| `user:query`、`user:set-status`、`user:set-type`、`user:reset-send`、`user:delete` | 用户查看、停用/恢复、资源策略分配、发件计数重置、删除 |
-| `role:query`、`role:add`、`role:set`、`role:delete` | 查看、新建、设置、删除资源策略 |
-| `all-email:query`、`all-email:delete` | 查看与删除全体邮件 |
-| `analysis:query` | 查看统计分析 |
-| `setting:query`、`setting:set` | 查看和修改系统设置 |
-| `public:token` | 签发独立的开放 API 密钥 |
-
-管理员完整权限（角色 `admin`）：
-
-```text
-account:register,account:query,account:add,account:set,account:delete,email:query,email:send,email:delete,my:delete,user:query,user:set-status,user:set-type,user:reset-send,user:delete,role:query,role:add,role:set,role:delete,all-email:query,all-email:delete,analysis:query,setting:query,setting:set,public:token
-```
-
-如需只读管理员，仅授予所需查看权限。在 Cloud Mail 的「权限与资源策略」页面管理本地发件限额、邮箱数量、可用域名和拦截规则。中心功能授权和本地资源限制共同生效，旧的本地功能权限勾选结果不再参与授权。中心撤销角色或权限后，后端下一次请求即执行新的授权结果。已打开的页面刷新后反映菜单变化。
+在 Cloud Mail 的「权限与资源策略」中管理发件限额、邮箱数量、可用域名和拦截规则。中心撤销访问或将角色降为 `guest` 后，后端下一次请求即阻止邮箱访问。已打开的页面刷新后反映角色变化。

@@ -3,7 +3,12 @@
     <section class="login-panel">
       <img src="/mail.png" alt="" width="64" height="64" />
       <h1>{{ settingStore.settings.title || 'Cloud Mail' }}</h1>
-      <template v-if="identity && !identity.bound">
+      <template v-if="identity?.loginOnly">
+        <p>{{ zh ? `已登录 1017K：${identity.username}` : `Signed in as ${identity.username}` }}</p>
+        <p>{{ $t('guestLoginOnly') }}</p>
+        <el-button text @click="signOut">{{ zh ? '退出登录' : 'Sign out' }}</el-button>
+      </template>
+      <template v-else-if="identity && !identity.bound">
         <p>{{ zh ? `已登录 1017K：${identity.username}` : `Signed in as ${identity.username}` }}</p>
         <template v-if="identity.permissions?.includes('account:register')">
         <p>{{ zh ? '创建并绑定一个新的邮箱地址。已有邮箱请联系管理员绑定。' : 'Create and bind a new address. Ask an administrator to bind an existing mailbox.' }}</p>

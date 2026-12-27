@@ -1,27 +1,32 @@
-// Application permissions are issued by 1017K. Roles limit which permissions
-// may be exercised; Cloud Mail still checks ownership, status and quotas.
-export const MEMBER_PERMISSIONS = Object.freeze([
+// 1017K grants a single role marker. The internal capabilities are derived
+// from that role and are never individually configured in the center.
+export const USER_PERMISSIONS = Object.freeze([
     'account:register', 'account:query', 'account:add', 'account:set', 'account:delete',
     'email:query', 'email:send', 'email:delete', 'my:delete',
 ]);
 
 export const ADMIN_PERMISSIONS = Object.freeze([
-    ...MEMBER_PERMISSIONS,
+    ...USER_PERMISSIONS,
     'user:query', 'user:set-status', 'user:set-type', 'user:reset-send', 'user:delete',
     'role:query', 'role:add', 'role:set', 'role:delete',
     'all-email:query', 'all-email:delete', 'analysis:query',
     'setting:query', 'setting:set', 'public:token',
 ]);
 
-export function effectivePermissions(centerUser) {
-    const allowed = centerUser.role === 'admin' ? ADMIN_PERMISSIONS :
-        centerUser.role === 'member' ? MEMBER_PERMISSIONS : [];
-    return allowed.filter(permission => centerUser.permissions.includes(permission));
+export function applicationRole(centerUser) {
+    const role = centerUser.role;
+    return ['admin', 'user', 'guest'].includes(role) && centerUser.permissions.includes(role) ? role : null;
+}
+
+export function effectivePermissions(role) {
+    if (role === 'admin') return ADMIN_PERMISSIONS;
+    if (role === 'user') return USER_PERMISSIONS;
+    return [];
 }
 
 // A permission is required on every human business entry point. Profile and
-// binding status are available to any valid application role so users can
-// discover their current access or obtain a registration permission.
+// binding status are available to authorized users; guests may only check
+// their login-page status and never reach a mailbox business endpoint.
 export const ROUTE_PERMISSIONS = Object.freeze({
     '/identity/register': ['account:register'],
     '/my/loginUserInfo': [],
